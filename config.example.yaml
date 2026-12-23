@@ -1,0 +1,192 @@
+# hermes-beeper-bot — example config.yaml
+#
+# Secure starting point: owner-only slash commands, no user-runnable commands,
+# explicit sender/chat gates, one exact Beeper account. Env vars win over the
+# inline beeper_url/beeper_token values.
+#
+#   BEEPER_BOT_BEEPER_URL   e.g. http://127.0.0.1:23373
+#   BEEPER_BOT_BEEPER_TOKEN bearer token from Beeper Desktop
+#
+#   BEEPER_BOT_ATTACHMENT_MAX_BYTES  positive bytes per file (default 99614720)
+#
+# Replace @you:example.org / account ids / room ids with your own exact ids.
+
+plugins:
+  enabled:
+    - beeper-bot-platform
+
+platforms:
+  beeper_bot:
+    enabled: true
+    beeper_url: "http://127.0.0.1:23373"
+    # beeper_token: "set-me-or-use-the-env-var"
+
+    # ── gateway sender settings ────────────────────────────────────────────
+    allow_from:                       # exact DM sender ids (core gate). For DMs
+                                        # this intersects each room's access policy
+                                        # — never widens it: unlisted senders are
+                                        # completely silent in DMs (no command
+                                        # refusals either). Groups are served by
+                                        # their room policies, not by this list.
+                                        # The env list WINS over it: with
+                                        # BEEPER_BOT_ALLOWED_USERS set, only that
+                                        # list's ids are served, anywhere.
+      - "@you:example.org"
+    # Or open the gate to everyone with env BEEPER_BOT_ALLOW_ALL_USERS=true /
+    # gateway-level allow_all_users: true (room policies still apply).
+    allow_admin_from:                 # slash-command admins, DM scope: owner only
+      - "@you:example.org"
+    user_allowed_commands: []         # non-admins run no slash commands (help/whoami floor only)
+
+    # Groups need no chat-id allowlist here: the adapter enforces its own
+    # intake policy (every room policy in ``extra.rooms`` decides), so the
+    # core trusts it per room. A legacy ``group_allow_from`` is read by the
+    # ADAPTER as a group-only gate: entries shaped like room ids (leading
+    # ``!``) restrict which rooms are served, the rest restrict senders
+    # (exact ids or ``*``) — both narrow only. Rooms still belong under
+    # ``extra.rooms`` (or ``enroll_owner``) for everything else.
+    group_allow_admin_from:           # slash-command admins, group scope: owner only
+      - "@you:example.org"
+    group_user_allowed_commands: []
+
+    extra:
+      # ── identity (both required; empty values are rejected) ──────────────
+      account_id: "your-accountID"             # the exact Beeper account to serve
+      owner: "@you:example.org"                # owner sender id: commands + presence
+      self_ids:                               # configured bot aliases; the account's own
+        - "@bot:beeper.com"                   # user id is added automatically on connect
+      bot_names:                             # display-name mention hints
+        - "BotsName"
+      names:                                 # sender id -> display name overrides
+        "@you:example.org": "You"
+
+      # ── rooms: explicit policy per immutable room id ─────────────────────
+      # policy keys: response (mention|always|off), access (everyone|allowlist|owner),
+      # users (allowlist sender ids), leave_without_owner, toolsets, memory (user|shared),
+      # alerts (off|all), collect (bool), mark_read (bool).
+      #
+      # YAML note: bare off/on/yes/no parse as booleans. An unquoted `off` is
+      # honoured as the off mode; an ambiguous `on`/`yes` is rejected with a
+      # warning. Quoting the value ("off") always works — the examples below
+      # quote the ambiguous spellings.
+      #
+      # response is per-room and independent of alerts/collect:
+      #   off  — a silent observer: authorized messages are still observed
+      #          (collection, alerts) but nothing dispatches and every room send
+      #          (replies, command replies, reactions, typing acks) is blocked.
+      # alerts — private owner notifications, independent of response/collection.
+      # collect — opt-in private local storage of the room's messages (default off;
+      #          off stores nothing, toggling off purges the room's stored messages).
+      # mark_read — opt-in read receipts (default off): every eligible inbound
+      #          message of the room posts its exact id as read, whatever the
+      #          reply/mention verdict says — and, in groups, whatever the
+      #          access verdict says (DM senders are admitted by the access
+      #          intersection before the receipt fires). Deleted, stale,
+      #          duplicate, left and history messages never mark; a valid live
+      #          sticker marks once. Fail-safe: short timeout, logged failures;
+      #          the receipt can add up to the timeout per message but never
+      #          breaks the inbound flow.
+      rooms:
+        "!family-room:example.org":
+          response: mention
+          access: everyone
+          users: []
+          leave_without_owner: false
+          memory: user
+          alerts: "off"
+          collect: true
+          mark_read: true
+          # Omitted toolsets -> the PLATFORM DEFAULT toolset, which includes
+          # terminal/file/code_execution/browser/cronjob/computer_use: everyone
+          # with send access directs an agent holding those tools. A room that
+          # should stay conversational wants the narrow list (or []); accept the
+          # defaults only for trusted rooms.
+          toolsets: [beeper_bot_members]
+          # toolsets: []      -> no tools at all in this room
+          # toolsets: null    -> cannot reset a non-default room_defaults.toolsets back to
+          #                     the platform default (policy layers skip None, a tri-state
+          #                     convention): omit the key, or set the platform default list
+          #                     explicitly. `toolsets: []` works as usual.
+
+        # Silent observer: the room never hears the bot, all eligible
+        # messages ping the owner privately, everything is collected:
+        # "!family-room:example.org":
+        #   response: "off"
+        #   alerts: all
+        #   collect: true
+
+      room_defaults:                    # partial policy applied to every room
+        toolsets: []                    # dynamically enrolled rooms start host-tool-free
+      #   response: mention
+      #   access: owner
+
+      # ── collection retention (bounded on both axes, per account) ──────────
+      # Collected rooms also gap-recover from Beeper's paginated history (the
+      # documented cursor/direction list endpoint) through the live gates
+      # (exact account, exact room, sender access, owner presence): a room that
+      # turns off, is left, or is presence-blocked mid-fetch stops later writes.
+      # Toggling collect off purges the room's records; startup reconfiguration
+      # purges rooms that stopped collecting.
+      # collect_retention_days: 30        # older records are pruned on every write
+      # collect_retention_max: 2000       # only the newest N records survive
+
+      # ── private owner notifications ───────────────────────────────────────
+      # Alerts and reports go ONLY to this fixed private destination — never
+      # into the source room. Secrets come from env (extra values also accepted).
+      # notify:
+      #   telegram:
+      #     chat_id: "123456789"         # positive numeric DM id ONLY — groups,
+      #                                  # channels and @usernames are rejected
+      #                                  # (or env BEEPER_BOT_TG_CHAT_ID)
+      #     token: ""                    # env BEEPER_BOT_TG_TOKEN (recommended)
+      #     api_url: ""                  # env BEEPER_BOT_TG_URL (default https://api.telegram.org)
+
+      # ── scheduled reports (collected data only, timezone-bound) ───────────
+      # A daily report covers the previous completed day; a weekly report the
+      # previous completed ISO week. Each period is delivered once (restart-safe);
+      # a failed delivery retries on the next tick instead of being lost, and an
+      # empty period is marked without spamming. /bot report asks for the last 24
+      # hours on demand — private channel only, never the source room.
+      # reports:
+      #   timezone: "Asia/Seoul"
+      #   daily:
+      #     enabled: true
+      #     at: "08:00"
+      #   weekly:
+      #     enabled: true
+      #     day: monday
+      #     at: "09:00"
+
+      # ── behavior ──────────────────────────────────────────────────────────
+      enroll_owner: true                   # owner's native self mention enrolls unknown groups
+      reply_to_bot_counts: true            # a reply to a bot message counts as addressed
+      # stale_seconds: 300                 # inbound older than this is dropped
+      # mention_patterns:                  # extra regexes that count as addressing the bot
+      #   - "^#bot\\b"
+      # max_message_length: 4000
+
+      # ── language ──────────────────────────────────────────────────────────
+      # Language of user-visible output: /bot commands and replies, room status,
+      # alert labels, reports. Machine keys (command names, policy values, log
+      # codes, reaction keys) never change. Default: en. An unknown value warns
+      # and degrades to en.
+      #
+      # Existing Korean installations keep their current output with:
+      #   language: ko
+      # language: en
+
+      # ── read receipts (mark_read rooms) ───────────────────────────────────
+      # Optional pause before each read-receipt POST. Remote networks sometimes
+      # propagate read state lazily; a small delay can help stubborn bridges,
+      # but it defaults to 0 (off). The receipt is
+      # best-effort either way (see README limitations).
+      # mark_read_delay_seconds: 0
+
+# Keep Hermes' default group_sessions_per_user: true — memory: shared rooms collapse
+# to one shared session via shared_session regardless; per-user rooms rely on the default.
+#
+# Core sender gate env:
+#   BEEPER_BOT_ALLOWED_USERS    comma-separated sender ids — the PLATFORM-WIDE
+#                               list: it gates groups and DMs alike and wins
+#                               over the allow_from list above
+#   BEEPER_BOT_ALLOW_ALL_USERS  true opens the gate to everyone

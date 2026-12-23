@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Least privilege: checkout read-only, no secrets, no write token.
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        hermes: [v1.0.6, v1.0.8]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: NousResearch/hermes-agent
+          ref: ${{ matrix.hermes }}
+          path: hermes-agent
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.14"
+      - name: Install dependencies
+        # reportlab: the attachment tests build a real PDF fixture with it
+        # (hermes ships it only via its `documents` extra, baked in its images).
+        run: |
+          printf 'Pillow==13.0.0\n' > /tmp/overrides.txt
+          uv venv .venv --python 3.14
+          uv pip install --python .venv/bin/python \
+            --override /tmp/overrides.txt \
+            -e ./hermes-agent \
+            pytest pytest-asyncio ruff==0.17.8 aiohttp pyyaml reportlab openpyxl pypdf Babel==2.19.0
+      - name: Verify translation template and build catalogs
+        run: |
+          .venv/bin/pybabel extract --omit-header --no-location --sort-output -o /tmp/beeper_bot.pot beeper_bot
+          diff -Bu beeper_bot/locales/beeper_bot.pot /tmp/beeper_bot.pot
+          .venv/bin/python scripts/catalogs.py
+          test -z "$(git status --porcelain beeper_bot/locales)"
+      - name: Lint
+        run: .venv/bin/ruff check --isolated --select E9,F,B beeper_bot tests scripts
+      - name: Test
+        # The suite is hermetic: a mocked Beeper Desktop API (in-process aiohttp),
+        # no credentials, no network beyond the dependency install above.
+        # asyncio mode comes from pytest.ini.
+        run: .venv/bin/python -m pytest -q
+      - name: Package installable plugin
+        if: matrix.hermes == 'v1.0.8'
+        run: |
+          mkdir -p dist/beeper_bot
+          cp beeper_bot/*.py beeper_bot/plugin.yaml dist/beeper_bot/
+          cp -r beeper_bot/locales dist/beeper_bot/
+          cp LICENSE dist/
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: matrix.hermes == 'v1.0.8'
+        with:
+          name: beeper-bot
+          path: dist/

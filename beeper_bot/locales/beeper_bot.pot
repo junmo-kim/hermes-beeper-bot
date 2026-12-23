@@ -1,0 +1,257 @@
+msgid "(unset)"
+msgstr ""
+
+msgid "- Action item candidates:"
+msgstr ""
+
+#, python-brace-format
+msgid "- Active window: {range}"
+msgstr ""
+
+msgid "- Decision candidates:"
+msgstr ""
+
+#, python-brace-format
+msgid "- Top talker: {who} ({count} message)"
+msgid_plural "- Top talker: {who} ({count} messages)"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid ""
+"/bot status · show this room's settings\n"
+"/bot response always|mention|off · reply mode (on mention/reply | always "
+"| observe silently)\n"
+"/bot access everyone|allowlist|owner · who may reach the bot\n"
+"/bot allow <exact user id or unique @name> · add to the allowlist\n"
+"/bot deny <…> · remove from the allowlist\n"
+"/bot alerts off|all · private owner alerts\n"
+"/bot collect on|off · collect this room's messages (private local "
+"storage)\n"
+"/bot report · last-24h report of collected data (private channel only)\n"
+"/bot leave · unregister this room"
+msgstr ""
+
+msgid "Access"
+msgstr ""
+
+#, python-brace-format
+msgid "Added to the allowlist: {uid}"
+msgstr ""
+
+msgid "Alerts"
+msgstr ""
+
+msgid "Auto-leave when owner absent"
+msgstr ""
+
+msgid "Bot"
+msgstr ""
+
+#, python-brace-format
+msgid "Changed: {name} = {value}"
+msgstr ""
+
+msgid "Collection"
+msgstr ""
+
+msgid ""
+"Collection is off. Stored messages for this room are deleted and nothing "
+"new is kept."
+msgstr ""
+
+msgid ""
+"Collection is on. Messages from this room are kept in private local "
+"storage, and short gaps are filled from Beeper history."
+msgstr ""
+
+msgid ""
+"Could not send the report to the private channel. Check the notify "
+"settings and Telegram status."
+msgstr ""
+
+msgid "DM"
+msgstr ""
+
+#, python-brace-format
+msgid "Daily {date}"
+msgstr ""
+
+msgid "Last 24 hours"
+msgstr ""
+
+msgid "Leaving the room failed. Please try again in a moment."
+msgstr ""
+
+msgid "Memory"
+msgstr ""
+
+#, python-brace-format
+msgid "No participant found for '{raw}'. Use the exact user id or @name."
+msgstr ""
+
+msgid "Nothing collected yet. Try /bot collect on to start collecting this room."
+msgstr ""
+
+msgid "Only the owner can run this command."
+msgstr ""
+
+msgid "Owner"
+msgstr ""
+
+msgid "Read receipts"
+msgstr ""
+
+#, python-brace-format
+msgid "Registered rooms: {count}"
+msgstr ""
+
+#, python-brace-format
+msgid "Removed from the allowlist: {uid}"
+msgstr ""
+
+msgid "Report sent to the owner's private channel."
+msgstr ""
+
+msgid "Response"
+msgstr ""
+
+#, python-brace-format
+msgid "Room settings ({kind}):"
+msgstr ""
+
+msgid "That name matches several participants — use the exact user id."
+msgstr ""
+
+msgid ""
+"This room is not registered. Add it under rooms, or — with enroll_owner "
+"enabled — the owner mentions the bot here to enroll it."
+msgstr ""
+
+msgid ""
+"This room is not registered. Messages here are served with the owner-only"
+" policy; add it under rooms to keep its settings (ordinary messages never"
+" enroll a DM — only a left one re-enrolls when the owner writes again)."
+msgstr ""
+
+msgid "Tools"
+msgstr ""
+
+msgid "Unknown command. Use /bot help for the command list."
+msgstr ""
+
+msgid "Unnamed"
+msgstr ""
+
+msgid ""
+"Unregistered this chat. Adding it under rooms again will NOT bring it "
+"back — the unregistration wins: remove the chat's entry from the bot's "
+"state file, or enable enroll_owner, restart, and have the owner write "
+"here."
+msgstr ""
+
+msgid ""
+"Unregistered this room. Adding it under rooms again will NOT bring it "
+"back — the unregistration wins: remove the room's entry from the bot's "
+"state file, or enable enroll_owner, restart, and have the owner mention "
+"the bot here."
+msgstr ""
+
+msgid ""
+"Unregistered this room. The owner can re-enroll it by mentioning the bot "
+"again."
+msgstr ""
+
+msgid "Unregistered this room. The owner can re-enroll it by sending a message."
+msgstr ""
+
+msgid "Usage: /bot collect on|off"
+msgstr ""
+
+#, python-brace-format
+msgid "Usage: /bot {name} <exact user id or unique @name>"
+msgstr ""
+
+#, python-brace-format
+msgid "Usage: /bot {name} {modes}"
+msgstr ""
+
+#, python-brace-format
+msgid "Weekly {start}~{end}"
+msgstr ""
+
+#, python-brace-format
+msgid "[BeeperBot report] {period} ({tz})"
+msgstr ""
+
+msgid "all (default)"
+msgstr ""
+
+#, python-brace-format
+msgid "allowlist ({count} user)"
+msgid_plural "allowlist ({count} users)"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "always"
+msgstr ""
+
+msgid "every message"
+msgstr ""
+
+msgid "everyone"
+msgstr ""
+
+msgid "group"
+msgstr ""
+
+msgid "none"
+msgstr ""
+
+msgid "off"
+msgstr ""
+
+msgid "off (silent observation only)"
+msgstr ""
+
+msgid "on"
+msgstr ""
+
+msgid "on (private local storage)"
+msgstr ""
+
+msgid "on bot mention"
+msgstr ""
+
+msgid "on bot mention or replies to bot messages"
+msgstr ""
+
+msgid "owner only"
+msgstr ""
+
+msgid "per-user sessions"
+msgstr ""
+
+msgid "shared session for all participants"
+msgstr ""
+
+#, python-brace-format
+msgid "{count} message collected"
+msgid_plural "{count} messages collected"
+msgstr[0] ""
+msgstr[1] ""
+
+#, python-brace-format
+msgid "{count} room"
+msgid_plural "{count} rooms"
+msgstr[0] ""
+msgstr[1] ""
+
+#, python-brace-format
+msgid "{messages} · {rooms}"
+msgstr ""
+
+#, python-brace-format
+msgid "■ {name} — {count} message"
+msgid_plural "■ {name} — {count} messages"
+msgstr[0] ""
+msgstr[1] ""

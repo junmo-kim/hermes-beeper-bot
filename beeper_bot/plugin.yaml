@@ -1,0 +1,67 @@
+name: beeper-bot-platform
+label: Beeper Bot
+kind: platform
+version: 0.1.0
+requires_hermes: ">=1.0.6"
+provides_tools:
+  - beeper_bot_current_members
+description: >
+  Generic dedicated-bot gateway for Hermes Agent over the Beeper Desktop API
+  (REST + WebSocket). Serves one exact configured Beeper account on any
+  connected network with no hardcoded
+  network ids: per-room response/access/toolset/alerts/collection/read-receipt
+  policies, silent observers (response off), opt-in private message collection
+  with bounded retention and history gap recovery, private
+  owner alerts (Telegram DM), timezone-bound
+  collected-data reports, owner-only /bot commands, optional owner-mention
+  room enrollment, English output by default with selectable Korean
+  (``language: ko``), per-chat reaction capabilities, and atomic persistent
+  room state under the Hermes home.
+requires_env:
+  - name: BEEPER_BOT_BEEPER_URL
+    description: "Beeper Desktop API base URL (e.g. http://127.0.0.1:23373)"
+    prompt: "Beeper API URL"
+    password: false
+  - name: BEEPER_BOT_BEEPER_TOKEN
+    description: "Beeper Desktop API bearer token"
+    prompt: "Beeper API token"
+    password: true
+optional_env:
+  - name: BEEPER_BOT_ALLOWED_USERS
+    description: >-
+      Beeper sender IDs allowed to talk to the bot (core-level gate):
+      comma-separated, a JSON list literal (hermes config set style), or a YAML list
+    prompt: "Allowed sender IDs (comma-separated or JSON list)"
+    password: false
+  - name: BEEPER_BOT_ALLOW_ALL_USERS
+    description: "Allow every sender past the core-level gate"
+    prompt: "Allow all users? (true/false)"
+    password: false
+  - name: BEEPER_BOT_ATTACHMENT_MAX_BYTES
+    description: "Per-attachment download limit in bytes (default 99614720, 95 MiB)"
+    prompt: "Attachment size limit in bytes"
+    password: false
+  - name: BEEPER_MEDIA_ROOT
+    description: >-
+      Absolute attachment directory on the Beeper host; enables local file://
+      attachments (unset disables them)
+    prompt: "Attachment root directory (absolute path)"
+    password: false
+  - name: BEEPER_MEDIA_MOUNT
+    description: >-
+      Absolute path where that attachment directory is mounted read-only inside the
+      gateway (only needed when the assets API cannot serve it)
+    prompt: "Attachment mount path inside the gateway (absolute path)"
+    password: false
+  - name: BEEPER_BOT_TG_TOKEN
+    description: "Telegram bot token for private owner alerts/reports"
+    prompt: "Telegram bot token"
+    password: true
+  - name: BEEPER_BOT_TG_CHAT_ID
+    description: "Fixed Telegram chat id receiving private owner notifications"
+    prompt: "Telegram chat id"
+    password: false
+  - name: BEEPER_BOT_TG_URL
+    description: "Override the Telegram API base URL (default https://api.telegram.org)"
+    prompt: "Telegram API URL"
+    password: false
