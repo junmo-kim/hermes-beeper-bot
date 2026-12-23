@@ -682,6 +682,88 @@ async def test_reply_with_own_attachments_enriches_directly(beeper, monkeypatch)
     assert a.dispatched[-1].media_types == ["image/png"]
 
 
+async def test_reply_carries_the_quoted_text(beeper):
+    a = beeper.make(rooms={GROUP: {}})
+    assert await a.connect()
+    beeper.messages[(GROUP, "plan")] = make_msg(id="plan", chatID=GROUP, senderID=ADMIN,
+                                                senderName="Admin", text="Dinner on the 25th at 6")
+    beeper.messages[(GROUP, "mine")] = make_msg(id="mine", chatID=GROUP, senderID=BOT,
+                                                isSender=True, text="Added the wrong event")
+
+    async def reply(mid, linked, **extra):
+        await a._handle_entry(make_msg(id=mid, chatID=GROUP, timestamp=now_iso(), senderID=FAMILY,
+                                       mentions=[BOT], text="@비퍼 add this", linkedMessageID=linked, **extra))
+        return a.dispatched[-1]
+
+    event = await reply("q1", "plan")
+    assert event.reply_to_message_id == "plan"
+    assert event.reply_to_text == "Dinner on the 25th at 6"
+    assert (event.reply_to_author_id, event.reply_to_author_name) == (ADMIN, "Admin")
+    assert event.reply_to_is_own_message is False
+    # A mention already addresses the bot, so only the fetched original shows whose message it was.
+    event = await reply("q2", "mine")
+    assert event.reply_to_text == "Added the wrong event"
+    assert event.reply_to_is_own_message is True
+
+
+async def test_sent_ranges_keep_their_tildes(beeper):
+    a = beeper.make(rooms={GROUP: {}})
+    assert await a.connect()
+    assert (await a.send(GROUP, "30~50 min, 3~4 pm")).success
+    assert beeper.sends[-1]["text"] == "30\\~50 min, 3\\~4 pm"
+
+
+async def test_inbound_markup_becomes_plain_text(beeper):
+    a = beeper.make(rooms={GROUP: {}}, self_ids=["@bot:example.org"])
+    assert await a.connect()
+    mention = '<a href="https://matrix.to/#/@bot:example.org">@Bot</a>'
+    beeper.messages[(GROUP, "mine")] = make_msg(id="mine", chatID=GROUP, senderID=BOT, isSender=True,
+                                                text="<p>Added<br>Dec 25</p>")
+    await a._handle_entry(make_msg(id="h1", chatID=GROUP, timestamp=now_iso(), senderID=FAMILY,
+                                   mentions=["@bot:example.org"], linkedMessageID="mine",
+                                   text=f"ok {mention} move it &gt; 7pm"))
+    assert a.dispatched[-1].text == "ok @Bot move it > 7pm"
+    assert a.dispatched[-1].reply_to_text == "Added\nDec 25"
+    # A bare mention keeps readable text instead of an empty turn.
+    await a._handle_entry(make_msg(id="h2", chatID=GROUP, timestamp=now_iso(), senderID=FAMILY,
+                                   mentions=["@bot:example.org"], text=mention))
+    assert a.dispatched[-1].text == "@Bot"
+
+
+async def test_reply_with_its_own_attachment_keeps_the_quoted_text(beeper, monkeypatch):
+    import beeper_bot.attachments as att
+
+    async def fake_download(client, item, target):
+        target.write(item["fileName"].encode())
+        target.seek(0)
+
+    monkeypatch.setattr(att, "download", fake_download)
+    a = beeper.make(rooms={GROUP: {}})
+    assert await a.connect()
+    beeper.messages[(GROUP, "plan")] = make_msg(id="plan", chatID=GROUP, text="Use this list",
+                                                attachments=[{"fileName": "quoted.txt"}])
+    for mid, linked in (("own", "plan"), ("lost", "missing")):
+        await a._handle_entry(make_msg(id=mid, chatID=GROUP, timestamp=now_iso(), senderID=FAMILY,
+                                       mentions=[BOT], text="@비퍼 compare", linkedMessageID=linked,
+                                       attachments=[{"fileName": "own.txt"}]))
+    own, lost = a.dispatched
+    assert own.reply_to_text == "Use this list"
+    assert "own.txt" in own.channel_context and "quoted.txt" not in own.channel_context
+    # An unreadable original is reported without losing the reply's own attachment.
+    assert lost.reply_to_text is None
+    assert "own.txt" in lost.channel_context and att.QUOTE_FAILED in lost.channel_context
+
+
+@pytest.mark.parametrize("original", [{"isDeleted": True}, {"accountID": "secondary_x"}, {"text": None}])
+async def test_reply_without_a_usable_original_has_no_quote(beeper, original):
+    a = beeper.make(rooms={GROUP: {}})
+    assert await a.connect()
+    beeper.messages[(GROUP, "gone")] = make_msg(id="gone", chatID=GROUP, **{"text": "secret", **original})
+    await a._handle_entry(make_msg(id="q", chatID=GROUP, timestamp=now_iso(), senderID=FAMILY,
+                                   mentions=[BOT], text="@비퍼 what?", linkedMessageID="gone"))
+    assert a.dispatched[-1].reply_to_text is None
+
+
 def test_plugin_yaml_documents_media_and_list_envs():
     import yaml
     from pathlib import Path

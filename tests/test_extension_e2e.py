@@ -42,7 +42,7 @@ async def test_response_off_still_collects_and_alerts(beeper, monkeypatch):
     a = beeper.make(rooms={GROUP: {"response": "off", "collect": True, "alerts": "all"}})
     await a.connect()
     await a._handle_entry(make_msg(id="off3", chatID=GROUP, timestamp=now_iso(),
-                                   senderID=FAMILY, senderName="엄마", mentions=[], text="저녁 먹자"))
+                                   senderID=FAMILY, senderName="엄마", mentions=[], text="저녁<br>먹자"))
     assert not a.dispatched and beeper.sends == []       # silent in the room
     assert len(beeper.saved.ids(GROUP)) == 1               # collected anyway
     assert len(beeper.tg_sends) == 1                     # alerted anyway

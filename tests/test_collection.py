@@ -65,6 +65,12 @@ def test_missing_file_and_unusable_messages(tmp_path):
     assert store.count() == 0 and store.newest_ts(GROUP) is None
 
 
+def test_collected_text_is_plain(tmp_path):
+    store = CollectedStore(tmp_path, ACCOUNT)
+    store.append(GROUP, msg("h1", text="<p>One<br>two</p>"))
+    assert store._records[-1]["text"] == "One\ntwo"
+
+
 def test_text_is_bounded(tmp_path):
     store = CollectedStore(tmp_path / "collect", ACCOUNT)
     assert store.append(GROUP, msg("big", text="가" * (MAX_TEXT + 500))) is True

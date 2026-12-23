@@ -10,7 +10,8 @@ pytest.importorskip("gateway.platforms.base")
 from gateway.platforms.event import MessageType
 
 from beeper_bot import attachments
-from beeper_bot.attachments import (CHUNK, DEFAULT_ATTACHMENT_MAX_BYTES, FAILED, NO_TEXT, UNSUPPORTED,
+from beeper_bot.attachments import (CHUNK, DEFAULT_ATTACHMENT_MAX_BYTES, FAILED, NO_TEXT, QUOTE_FAILED,
+                                    UNSUPPORTED,
                                     asset_url, download, enrich, enrich_direct)
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
@@ -252,7 +253,7 @@ async def test_enrich_get_failure():
     client = FakeClient(get_error=RuntimeError("boom"))
     event = FakeEvent()
     await enrich(client, "room", "mid", event)
-    assert event.channel_context == FAILED
+    assert event.channel_context == QUOTE_FAILED
 
 
 @pytest.mark.asyncio

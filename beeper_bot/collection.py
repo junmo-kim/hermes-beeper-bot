@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any, Optional
 from urllib.parse import quote
 
+from .markup import plain_text
 from .policy import has_content, parse_ts
 from .rooms import RoomPolicy, atomic_write_text, sender_allowed
 
@@ -76,7 +77,7 @@ def _record(msg: dict, room: str, room_name: Optional[str],
         "sender": sender,
         "senderName": (names or {}).get(sender) or str(msg.get("senderName") or ""),
         "ts": ts.astimezone(timezone.utc).isoformat(),
-        "text": (str(text)[:MAX_TEXT] if isinstance(text, str) else ""),
+        "text": (plain_text(text)[:MAX_TEXT] if isinstance(text, str) else ""),
     }
 
 

@@ -31,6 +31,7 @@ from gateway.platforms.helpers import MessageDeduplicator, cancel_task, compile_
 
 from .collection import BACKFILL_MAX_PAGES, CollectedStore, Retention, backfill
 from .commands import CommandContext, parse as parse_command, run as run_command
+from .markup import escape_tildes, plain_text
 from .notify import STATUS_PERMANENT, STATUS_SENT, NotifyConfig, Notifier
 from .policy import (ALLOWED_REACTIONS, PolicyConfig, decide, extract_reaction_marker,
                      parse_ts, reaction_support, strip_mention_prefix)
@@ -676,7 +677,7 @@ class BeeperBotAdapter(BasePlatformAdapter):
             if mention and (mention.group(1) in self.policy_cfg.bot_names
                             or ("@" + mention.group(1)) in self.policy_cfg.self_ids):
                 text = strip_mention_prefix(text)
-        return text
+        return plain_text(text)
 
     def _command_of(self, msg: dict):
         return parse_command(self._without_bot_mention(msg))
@@ -840,7 +841,7 @@ class BeeperBotAdapter(BasePlatformAdapter):
         sender_id = str(msg.get("senderID") or "")
         user_name = self.names.get(sender_id) or msg.get("senderName") or sender_id
         headline = f"{self._chat_name(chat) or room} · {user_name}"
-        snippet = " ".join(str(msg.get("text") or "").split())[:300]
+        snippet = " ".join(plain_text(str(msg.get("text") or "")).split())[:300]
         body = headline + (("\n" + snippet) if snippet else "")
         try:
             self._aux.mark_alerted(self.account_id, mid)
@@ -1318,7 +1319,7 @@ class BeeperBotAdapter(BasePlatformAdapter):
         user_name = self.names.get(sender_id) or msg.get("senderName") or sender_id
         text = self._without_bot_mention(msg)
         if not text and isinstance(msg.get("text"), str):
-            text = msg["text"].strip()
+            text = plain_text(msg["text"]).strip()
         source = self.build_source(
             chat_id=str(msg["chatID"]), chat_name=self._chat_name(chat),
             chat_type="dm" if chat_type == "single" else "group",
@@ -1341,13 +1342,14 @@ class BeeperBotAdapter(BasePlatformAdapter):
             reply_to_message_id=str(linked) if linked else None,
             reply_to_is_own_message=bool(linked_is_own),
         )
-        # Only forward attachments from authorized senders.
-        if msg.get("attachments"):
+        # Only forward attachments and quoted messages for authorized senders.
+        if linked and not text.startswith("/"):
+            from .attachments import enrich
+            await enrich(self._http, str(msg["chatID"]), str(linked), event, self.account_id,
+                         own=msg.get("attachments"))
+        elif msg.get("attachments"):
             from .attachments import enrich_direct
             await enrich_direct(self._http, msg, event)
-        elif linked and not text.startswith("/"):
-            from .attachments import enrich
-            await enrich(self._http, str(msg["chatID"]), str(linked), event, self.account_id)
         mid = str(msg.get("id") or "")
         room = str(msg["chatID"])
         if mid:
@@ -1470,7 +1472,7 @@ class BeeperBotAdapter(BasePlatformAdapter):
         if not content:  # reaction-only reply
             await self._reactions.finish(chat_id, reply_to, chosen, had_marker, allowed)
             return SendResult(success=True, message_id=None)
-        body: Dict[str, Any] = {"text": content}
+        body: Dict[str, Any] = {"text": escape_tildes(content)}
         if reply_to:
             body["replyToMessageID"] = reply_to
         try:

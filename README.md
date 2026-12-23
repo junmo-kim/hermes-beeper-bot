@@ -331,13 +331,20 @@ refusals, no reactions, no observation, no dispatch.
   `group_sessions_per_user: true` — keep it); `memory: shared` collapses the whole group into
   one shared session via `source.shared_session = True`.
 
-## Attachments
+## Replies and attachments
 
 Replies to messages with attachments, and messages carrying attachments themselves, are
 downloaded and enriched into the event: images and voice become media, documents extract to
 text where a reader exists (`.txt`, `.csv`, `.pdf`, `.xls`, `.xlsx`), and the FIRST attachment
 is the one processed. Only senders who passed the access gate get their attachments forwarded;
 a failed or oversized download degrades to a placeholder instead of dropping the message.
+A reply to another message also carries that message's text to the model as a quote, as other
+Hermes platforms do. The reply's own attachment takes precedence over the quoted message's.
+If the original cannot be read, the model is told so.
+Beeper returns formatted text as HTML; the model, reports and alerts get it as plain text, with
+link addresses kept.
+In outgoing text, single tildes are escaped so that Beeper does not strike out ranges such as
+`30~50`; `~~strikethrough~~` still works.
 Outgoing FILE sends are not implemented — the gateway's failure notice stands in for them.
 
 Set `BEEPER_BOT_ATTACHMENT_MAX_BYTES` in the gateway environment to a positive integer
