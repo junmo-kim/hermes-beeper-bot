@@ -13,7 +13,9 @@ _HREF = re.compile(r"""\shref\s*=\s*(?:"([^"]*)"|'([^']*)')""", re.I)
 # Alternatives before the last one are left alone: fenced code, code spans, addresses,
 # escaped characters and "~~" strikethrough.
 _TILDE = re.compile(
-    r"^ {0,3}(?P<fence>```|~~~)[^`\n]*$.*?(?:^ {0,3}(?P=fence)|\Z)"
+    # Only a tilde fence may have a backtick in the rest of its opening line.
+    r"^ {0,3}(?P<fence>(?P<mark>[`~])(?P=mark){2,})(?!(?<=`)[^\n]*`)[^\n]*$"
+    r".*?(?:^ {0,3}(?P=fence)(?P=mark)*[ \t]*$|\Z)"
     r"|(?<!`)(?P<ticks>`+)(?!`).*?(?<!`)(?P=ticks)(?!`)"
     r"|https?://\S+|\\.|~{2,}|(?P<single>~)", re.S | re.M)
 _SCHEME = re.compile(r"^(?:https?://|mailto:|tel:)", re.I)

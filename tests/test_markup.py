@@ -46,6 +46,10 @@ def test_plain_text(html, plain):
     ("~~~\n1~2\n~~~\n1~2", "~~~\n1~2\n~~~\n1\\~2"),
     ("[me](https://x.example/~me/) 1~2", "[me](https://x.example/~me/) 1\\~2"),
     ("```a~b``` 1~2", "```a~b``` 1\\~2"),
+    # A closing fence stands alone on its line; an unclosed one runs to the end.
+    ("```\n``` 1~2\n```\n3~4", "```\n``` 1~2\n```\n3\\~4"),
+    ("````\n1~2 3~4", "````\n1~2 3~4"),
+    ("~~~ a`b\n1~2\n~~~\n3~4", "~~~ a`b\n1~2\n~~~\n3\\~4"),
     ("stray ` tick 1~2", "stray ` tick 1\\~2"),
 ])
 def test_escape_tildes(text, sent):
