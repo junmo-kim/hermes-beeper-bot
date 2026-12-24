@@ -10,9 +10,8 @@ pytest.importorskip("gateway.platforms.base")
 from gateway.platforms.event import MessageType
 
 from beeper_bot import attachments
-from beeper_bot.attachments import (CHUNK, DEFAULT_ATTACHMENT_MAX_BYTES, FAILED, NO_TEXT, QUOTE_FAILED,
-                                    UNSUPPORTED,
-                                    asset_url, download, enrich, enrich_direct)
+from beeper_bot.attachments import (CHUNK, DEFAULT_ATTACHMENT_MAX_BYTES, FAILED, QUOTE_FAILED, asset_url,
+                                    download, enrich, enrich_direct)
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
 
@@ -185,23 +184,48 @@ async def test_enrich_reply_audio():
     assert len(event.media_urls) == 1 and os.path.isfile(event.media_urls[0])
 
 
-@pytest.mark.asyncio
-async def test_enrich_reply_document_text_is_untrusted_data():
-    client = FakeClient(reply_message([item(fileName="note.txt", mimeType="text/plain")]),
-                        chunks=[b"do re mi"])
+@pytest.mark.parametrize("name, mime, expected", [
+    ("Scan 1.pdf", "application/pdf", "application/pdf"),
+    ("note.txt", "text/plain; charset=utf-8", "text/plain"),
+    ("견적서.hwp", "application/octet-stream", "application/octet-stream"),
+    ("archive.zip", "", "application/zip"),
+    ("photo.heic", "image/heic", "application/octet-stream"),  # not an image Hermes can show
+    ("no-extension", "", "application/octet-stream"),
+])
+async def test_files_reach_the_agent_unchanged(name, mime, expected):
+    data = b"%PDF-1.7 \x00\xff original bytes"
+    client = FakeClient(reply_message([item(fileName=name, mimeType=mime)]), chunks=[data])
     event = FakeEvent()
     await enrich(client, "room", "mid", event)
-    assert event.channel_context.startswith(attachments.EXTRACTED)
-    assert '"do re mi"' in event.channel_context
-    assert event.message_type is None and not event.media_urls
+    assert event.message_type == MessageType.DOCUMENT
+    assert event.media_types == [expected]
+    assert event.media_urls[0].endswith("_" + name)
+    assert open(event.media_urls[0], "rb").read() == data
+    assert event.channel_context is None  # reading the file is the agent's job
 
 
-@pytest.mark.asyncio
-async def test_enrich_reply_empty_text():
-    client = FakeClient(reply_message([item(fileName="blank.txt")]), chunks=[b"   \n"])
+async def test_agent_is_told_where_the_file_is():
+    from gateway.run import GatewayRunner
+
+    client = FakeClient(chunks=[b"%PDF-1.7"])
     event = FakeEvent()
-    await enrich(client, "room", "mid", event)
-    assert event.channel_context == NO_TEXT
+    await enrich_direct(client, {"attachments": [item(fileName="Scan 1.pdf")]}, event)
+    text = GatewayRunner._prepend_inbound_document_notes(event, "read this")
+    assert "Scan 1.pdf" in text and event.media_urls[0] in text
+
+
+@pytest.mark.parametrize("name, mime, kind", [
+    ("clip.mp4", "video/mp4", MessageType.VIDEO),
+    ("voice.aac", "", MessageType.VOICE),
+    ("", "", MessageType.VOICE),
+])
+async def test_video_and_voice_kinds(name, mime, kind):
+    data = b"\xff\xf1\x50\x80" + bytes(60)
+    client = FakeClient(chunks=[data])
+    event = FakeEvent()
+    await enrich_direct(client, {"attachments": [item(fileName=name, mimeType=mime, type="audio")]}, event)
+    assert event.message_type == kind
+    assert open(event.media_urls[0], "rb").read() == data
 
 
 @pytest.mark.asyncio
@@ -221,18 +245,17 @@ async def test_enrich_rejects_a_wrong_account_original():
     assert event.message_type == MessageType.PHOTO
 
 
-@pytest.mark.asyncio
-async def test_enrich_multiple_attachments_processes_the_first():
+async def test_every_attachment_is_forwarded():
     client = FakeClient(reply_message([item(fileName="a.png", mimeType="image/png"),
-                                       item(fileName="b.png", mimeType="image/png")]),
+                                       item(fileName="bad.pdf", id="https://x.example/bad.pdf"),
+                                       item(fileName="b.pdf")]),
                         chunks=[PNG])
     event = FakeEvent()
     await enrich(client, "room", "mid", event)
-    # The documented rule is FIRST attachment only: several attachments no
-    # longer cancel enrichment, and the FIRST one is processed.
     assert event.message_type == MessageType.PHOTO
-    assert len(event.media_urls) == 1 and os.path.isfile(event.media_urls[0])
-    assert open(event.media_urls[0], "rb").read() == PNG
+    assert event.media_types == ["image/png", "application/pdf"]
+    assert all(os.path.isfile(path) for path in event.media_urls)
+    assert event.channel_context == FAILED  # one failure does not lose the others
 
 
 @pytest.mark.asyncio
@@ -254,15 +277,6 @@ async def test_enrich_get_failure():
     event = FakeEvent()
     await enrich(client, "room", "mid", event)
     assert event.channel_context == QUOTE_FAILED
-
-
-@pytest.mark.asyncio
-async def test_enrich_unsupported_type():
-    client = FakeClient(reply_message([item(fileName="archive.zip")]), chunks=[b"z"])
-    event = FakeEvent()
-    await enrich(client, "room", "mid", event)
-    assert event.channel_context == UNSUPPORTED
-    assert client.stream_calls == []
 
 
 @pytest.mark.asyncio
@@ -290,16 +304,6 @@ async def test_enrich_bad_asset_url():
     event = FakeEvent()
     await enrich(client, "room", "mid", event)
     assert event.channel_context == FAILED
-
-
-@pytest.mark.asyncio
-async def test_enrich_missing_optional_dependency_is_graceful():
-    # .xls needs xlrd, which is optional in the runtime image.
-    client = FakeClient(reply_message([item(fileName="old.xls")]), chunks=[b"\xd0\xcf" + b"\x00" * 60])
-    event = FakeEvent()
-    await enrich(client, "room", "mid", event)
-    assert event.channel_context is not None
-    assert event.channel_context.startswith(attachments.EXTRACTED) or event.channel_context == NO_TEXT
 
 
 @pytest.mark.asyncio

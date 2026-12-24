@@ -487,8 +487,6 @@ def test_members_tool_requires_authorized_room(registered, monkeypatch, hermes_h
 async def test_reply_attachments(beeper, monkeypatch):
     from beeper_bot import attachments as att
     import io
-    from reportlab.pdfgen.canvas import Canvas
-    from openpyxl import Workbook
     from PIL import Image
     import wave
 
@@ -512,18 +510,12 @@ async def test_reply_attachments(beeper, monkeypatch):
 
     await send("ignore", "secret.pdf", b"")  # FAMILY: unauthorized -> no forwarding at all
     assert not requests and not a.dispatched
-    f = io.BytesIO()
-    pdf = Canvas(f)
-    pdf.drawString(40, 80, "BEEPER TEST PDF")
-    pdf.save()
-    await send("pdf", "sample.pdf", f.getvalue(), sender=ADMIN)
-    assert "BEEPER TEST PDF" in a.dispatched[-1].channel_context
-    f = io.BytesIO()
-    book = Workbook()
-    book.active.append(["test-price", 123])
-    book.save(f)
-    await send("xls", "sample.xlsx", f.getvalue(), sender=ADMIN)
-    assert "test-price" in a.dispatched[-1].channel_context
+    for name in ("sample.pdf", "sample.xlsx", "sample.zip"):
+        await send(name, name, b"original " + name.encode(), sender=ADMIN)
+        event = a.dispatched[-1]
+        assert event.message_type == MessageType.DOCUMENT and event.channel_context is None
+        with open(event.media_urls[0], "rb") as saved:
+            assert saved.read() == b"original " + name.encode()
     f = io.BytesIO()
     Image.new("RGB", (16, 16)).save(f, "PNG")
     await send("png", "sample.png", f.getvalue(), sender=ADMIN)
@@ -534,9 +526,7 @@ async def test_reply_attachments(beeper, monkeypatch):
         wav.writeframes(bytes(32000))
     await send("audio", "sample.wav", f.getvalue(), sender=ADMIN)
     assert a.dispatched[-1].message_type == MessageType.VOICE
-    await send("zip", "sample.zip", b"", "정리해 줘", sender=ADMIN)  # unsupported type, no upload target
-    assert a.dispatched[-1].channel_context == att.UNSUPPORTED
-    assert len(requests) == 4
+    assert len(requests) == 5
     assert att.asset_url({"id": "mxc://srv/x"}) == "mxc://srv/x"
     with pytest.raises(ValueError):
         att.asset_url({"srcURL": "https://example.com/"})
@@ -748,10 +738,10 @@ async def test_reply_with_its_own_attachment_keeps_the_quoted_text(beeper, monke
                                        attachments=[{"fileName": "own.txt"}]))
     own, lost = a.dispatched
     assert own.reply_to_text == "Use this list"
-    assert "own.txt" in own.channel_context and "quoted.txt" not in own.channel_context
+    assert [path.endswith("_own.txt") for path in own.media_urls] == [True]
     # An unreadable original is reported without losing the reply's own attachment.
     assert lost.reply_to_text is None
-    assert "own.txt" in lost.channel_context and att.QUOTE_FAILED in lost.channel_context
+    assert lost.media_urls[0].endswith("_own.txt") and lost.channel_context == att.QUOTE_FAILED
 
 
 @pytest.mark.parametrize("original", [{"isDeleted": True}, {"accountID": "secondary_x"}, {"text": None}])

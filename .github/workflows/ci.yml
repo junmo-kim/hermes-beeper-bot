@@ -27,15 +27,13 @@ jobs:
         with:
           python-version: "3.14"
       - name: Install dependencies
-        # reportlab: the attachment tests build a real PDF fixture with it
-        # (hermes ships it only via its `documents` extra, baked in its images).
         run: |
           printf 'Pillow==13.0.0\n' > /tmp/overrides.txt
           uv venv .venv --python 3.14
           uv pip install --python .venv/bin/python \
             --override /tmp/overrides.txt \
             -e ./hermes-agent \
-            pytest pytest-asyncio ruff==0.17.8 aiohttp pyyaml reportlab openpyxl pypdf Babel==2.19.0
+            pytest pytest-asyncio ruff==0.17.8 aiohttp pyyaml Babel==2.19.0
       - name: Verify translation template and build catalogs
         run: |
           .venv/bin/pybabel extract --omit-header --no-location --sort-output -o /tmp/beeper_bot.pot beeper_bot

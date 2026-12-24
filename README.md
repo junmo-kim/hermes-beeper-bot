@@ -334,12 +334,13 @@ refusals, no reactions, no observation, no dispatch.
 ## Replies and attachments
 
 Replies to messages with attachments, and messages carrying attachments themselves, are
-downloaded and enriched into the event: images and voice become media, documents extract to
-text where a reader exists (`.txt`, `.csv`, `.pdf`, `.xls`, `.xlsx`), and the FIRST attachment
-is the one processed. Only senders who passed the access gate get their attachments forwarded;
+downloaded, and every original file is handed to Hermes unchanged, whatever its type. Images,
+voice and video become media; for any other file the agent gets the name and the saved path, and
+reads it with its own tools, so the room needs a toolset that can open files (`file` or
+`terminal`). Only senders who passed the access gate get their attachments forwarded;
 a failed or oversized download degrades to a placeholder instead of dropping the message.
 A reply to another message also carries that message's text to the model as a quote, as other
-Hermes platforms do. The reply's own attachment takes precedence over the quoted message's.
+Hermes platforms do. The reply's own attachments take precedence over the quoted message's.
 If the original cannot be read, the model is told so.
 Beeper returns formatted text as HTML; the model, reports and alerts get it as plain text, with
 link addresses kept.
@@ -350,8 +351,7 @@ Outgoing FILE sends are not implemented — the gateway's failure notice stands 
 Set `BEEPER_BOT_ATTACHMENT_MAX_BYTES` in the gateway environment to a positive integer
 in bytes. For example, `52428800` limits each file to 50 MiB. An unset or invalid value
 uses the default of 95 MiB (99614720 bytes) for HTTP downloads and mounted files.
-Hermes can impose separate image and audio limits. Document extraction has its own
-memory limit, so a large file may download successfully but fail extraction.
+Hermes can impose separate image, audio and video limits.
 
 For local `file://` attachments, set `BEEPER_MEDIA_ROOT` to the exact absolute
 attachment directory on the Beeper host. If the assets API cannot serve that
@@ -521,7 +521,7 @@ git clone --depth 1 --branch v1.0.6 https://github.com/NousResearch/hermes-agent
 uv venv --python 3.14 .venv
 printf 'Pillow==13.0.0\n' > /tmp/overrides.txt
 uv pip install --python .venv/bin/python --override /tmp/overrides.txt \
-  -e /tmp/hermes-agent pytest pytest-asyncio ruff==0.17.8 aiohttp pyyaml reportlab openpyxl pypdf Babel==2.19.0
+  -e /tmp/hermes-agent pytest pytest-asyncio ruff==0.17.8 aiohttp pyyaml Babel==2.19.0
 .venv/bin/python scripts/catalogs.py
 # CI pins ruff 0.17.8 (.github/workflows/ci.yml); use the same version locally so a
 # lint pass here and there mean the same thing.
