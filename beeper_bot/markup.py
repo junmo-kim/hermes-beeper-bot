@@ -18,13 +18,18 @@ _TILDE = re.compile(
     r".*?(?:^ {0,3}(?P=fence)(?P=mark)*[ \t]*$|\Z)"
     r"|(?<!`)(?P<ticks>`+)(?!`).*?(?<!`)(?P=ticks)(?!`)"
     r"|https?://\S+|\\.|~{2,}|(?P<single>~)", re.S | re.M)
+_INDENTED_CODE = r"(?:\A|^[ \t]*\n) {4}[^\n]*(?:\n(?: {4}[^\n]*|[ \t]*$))*|"
+_TILDE_NO_LIST = re.compile(_INDENTED_CODE + _TILDE.pattern, _TILDE.flags)
+_LIST_ITEM = re.compile(r"^ {0,3}(?:[-*+]|\d{1,9}[.)])(?:\s|$)", re.M)
 _SCHEME = re.compile(r"^(?:https?://|mailto:|tel:)", re.I)
 
 
 def escape_tildes(text: str) -> str:
     """Keep ranges readable: Beeper strikes out the text between two single tildes, which
     leaves "3050, 34" as the plain body of "30~50, 3~4"."""
-    return _TILDE.sub(lambda m: "\\~" if m["single"] else m[0], text)
+    # Inside a list, indented text may be the item's own text, so it is not taken for code.
+    pattern = _TILDE if _LIST_ITEM.search(text) else _TILDE_NO_LIST
+    return pattern.sub(lambda m: "\\~" if m["single"] else m[0], text)
 
 
 def _link(label: str, href: str) -> str:

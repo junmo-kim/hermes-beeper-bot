@@ -46,6 +46,10 @@ def test_plain_text(html, plain):
     ("~~~\n1~2\n~~~\n1~2", "~~~\n1~2\n~~~\n1\\~2"),
     ("[me](https://x.example/~me/) 1~2", "[me](https://x.example/~me/) 1\\~2"),
     ("```a~b``` 1~2", "```a~b``` 1\\~2"),
+    # Four spaces after a blank line are code, but in a list they continue the item.
+    ("Run:\n\n    ls ~/a ~/b\n\n1~2", "Run:\n\n    ls ~/a ~/b\n\n1\\~2"),
+    ("- day\n\n    1~2, 3~4", "- day\n\n    1\\~2, 3\\~4"),
+    ("day\n    1~2, 3~4", "day\n    1\\~2, 3\\~4"),
     # A closing fence stands alone on its line; an unclosed one runs to the end.
     ("```\n``` 1~2\n```\n3~4", "```\n``` 1~2\n```\n3\\~4"),
     ("````\n1~2 3~4", "````\n1~2 3~4"),
